@@ -254,7 +254,8 @@ public class HeavyBonesackPlugin extends Plugin
 		}
 
 		// Empty
-		if (option.equals("empty") && isHeavyBonesack(event.getItemId()))
+		// "Empty" in the inventory, "Empty-to-bank" in the bank (since the Dec 2026 menu change)
+		if (option.startsWith("empty") && isHeavyBonesack(event.getItemId()))
 		{
 			if (WidgetUtil.componentToInterface(event.getParam1()) == InterfaceID.BANKSIDE)
 			{
@@ -447,7 +448,7 @@ public class HeavyBonesackPlugin extends Plugin
 	public void onPostMenuSort(PostMenuSort event)
 	{
 		// The menu isn't rebuilt while open; swapping then would swap repeatedly
-		if (!config.swapEmptyInBank() || client.isMenuOpen() || boneCount <= 0)
+		if (!config.swapEmptyInBank() || client.isMenuOpen() || boneCount < 0)
 		{
 			return;
 		}
@@ -455,30 +456,44 @@ public class HeavyBonesackPlugin extends Plugin
 		Menu menu = client.getMenu();
 		MenuEntry[] entries = menu.getMenuEntries();
 
-		for (int i = entries.length - 1; i >= 0; i--)
+		int emptyIdx = -1;
+		int depositIdx = -1;
+		for (int i = 0; i < entries.length; i++)
 		{
 			MenuEntry entry = entries[i];
 			if (!isHeavyBonesack(entry.getItemId())
-				|| WidgetUtil.componentToInterface(entry.getParam1()) != InterfaceID.BANKSIDE
-				|| !"empty".equalsIgnoreCase(Text.removeTags(entry.getOption())))
+				|| WidgetUtil.componentToInterface(entry.getParam1()) != InterfaceID.BANKSIDE)
 			{
 				continue;
 			}
 
-			if (i == entries.length - 1)
+			String option = Text.removeTags(entry.getOption()).toLowerCase();
+			if (option.startsWith("empty"))
 			{
-				return; // already left-click
+				emptyIdx = i;
 			}
+			// Op 2 is the bank's current default quantity (Deposit-1/5/10/X/All)
+			else if (option.startsWith("deposit-") && (depositIdx == -1 || entry.getIdentifier() == 2))
+			{
+				depositIdx = i;
+			}
+		}
 
-			// Raise priority so it isn't sorted back down, then move to the top (last = left-click)
-			if (entry.getType() == MenuAction.CC_OP_LOW_PRIORITY)
-			{
-				entry.setType(MenuAction.CC_OP);
-			}
-			entries[i] = entries[entries.length - 1];
-			entries[entries.length - 1] = entry;
-			menu.setMenuEntries(entries);
+		// Bones in the sack -> Empty; empty sack -> the normal deposit option
+		int wanted = boneCount > 0 ? emptyIdx : depositIdx;
+		if (wanted == -1 || wanted == entries.length - 1)
+		{
 			return;
 		}
+
+		// Move it to the top (last = left-click), keeping the order of the rest
+		MenuEntry entry = entries[wanted];
+		if (entry.getType() == MenuAction.CC_OP_LOW_PRIORITY)
+		{
+			entry.setType(MenuAction.CC_OP);
+		}
+		System.arraycopy(entries, wanted + 1, entries, wanted, entries.length - 1 - wanted);
+		entries[entries.length - 1] = entry;
+		menu.setMenuEntries(entries);
 	}
 }

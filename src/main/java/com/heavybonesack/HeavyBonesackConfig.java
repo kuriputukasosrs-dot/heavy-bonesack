@@ -47,7 +47,7 @@ public interface HeavyBonesackConfig extends Config
 		keyName = "swapEmptyInBank",
 		name = "Left-click Empty in bank",
 		description = "When the sack has bones in it, make 'Empty' the left-click option in the bank."
-			+ " When the sack is empty, the normal deposit option stays as left-click.",
+			+ " When the sack is empty, the bank's normal deposit option is made left-click.",
 		position = 4
 	)
 	default boolean swapEmptyInBank()
